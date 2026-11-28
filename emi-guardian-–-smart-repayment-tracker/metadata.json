@@ -1,0 +1,6 @@
+{
+  "name": "EMI Guardian – Smart Repayment Tracker",
+  "description": "Manage multiple loans, track upcoming EMI payments, receive late-payment alerts, and predict repayment difficulty from monthly cash flow.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

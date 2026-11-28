@@ -1,0 +1,276 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated EMI Guardian user profile and currency preference.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Email address of the user."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR", "USD", "EUR", "GBP"],
+          "maxLength": 10,
+          "description": "Preferred currency code for financial formatting."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user document was last updated."
+        }
+      },
+      "required": ["uid", "fullName", "email", "currency", "createdAt", "updatedAt"]
+    },
+    "Loan": {
+      "title": "Loan",
+      "description": "A loan tracked by the user including principal, EMI, interest rate, and due dates.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID."
+        },
+        "loanName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Descriptive name of the loan (e.g., Home Loan)."
+        },
+        "bankName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Lending institution or bank name."
+        },
+        "loanAmount": {
+          "type": "number",
+          "description": "Total sanctioned loan amount."
+        },
+        "emiAmount": {
+          "type": "number",
+          "description": "Monthly equated installment amount."
+        },
+        "interestRate": {
+          "type": "number",
+          "description": "Annual interest rate percentage."
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Loan start date in YYYY-MM-DD format."
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Next upcoming EMI due date in YYYY-MM-DD format."
+        },
+        "tenureMonths": {
+          "type": "integer",
+          "description": "Total repayment tenure in months."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "Closed"],
+          "maxLength": 20,
+          "description": "Current status of the loan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when loan was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when loan was updated."
+        }
+      },
+      "required": [
+        "userId",
+        "loanName",
+        "bankName",
+        "loanAmount",
+        "emiAmount",
+        "interestRate",
+        "startDate",
+        "dueDate",
+        "tenureMonths",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Scheduled or completed EMI payment record linked to a user loan.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID."
+        },
+        "loanId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced Loan document ID."
+        },
+        "loanName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Snapshot of loan name."
+        },
+        "bankName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Snapshot of bank name."
+        },
+        "amount": {
+          "type": "number",
+          "description": "EMI payment amount."
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Scheduled EMI due date in YYYY-MM-DD format."
+        },
+        "paidDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Actual date paid in YYYY-MM-DD format, or empty string if unpaid."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Paid", "Pending"],
+          "maxLength": 20,
+          "description": "Stored payment state; Overdue is derived when Pending and past dueDate."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when payment was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when payment was updated."
+        }
+      },
+      "required": [
+        "userId",
+        "loanId",
+        "loanName",
+        "bankName",
+        "amount",
+        "dueDate",
+        "paidDate",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Cashflow": {
+      "title": "Cashflow",
+      "description": "Monthly income, expenses, EMI commitment summary, and repayment risk prediction.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID."
+        },
+        "monthlyIncome": {
+          "type": "number",
+          "description": "User's monthly take-home income."
+        },
+        "monthlyExpenses": {
+          "type": "number",
+          "description": "User's non-EMI monthly living expenses."
+        },
+        "monthlyEmiCommitments": {
+          "type": "number",
+          "description": "Total monthly EMI commitments."
+        },
+        "availableBalance": {
+          "type": "number",
+          "description": "Monthly income minus expenses minus EMI commitments."
+        },
+        "remainingPercent": {
+          "type": "number",
+          "description": "Percentage of monthly income remaining after expenses and EMIs."
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["LOW RISK", "MEDIUM RISK", "HIGH RISK"],
+          "maxLength": 20,
+          "description": "Rule-based repayment risk classification."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when cashflow assessment was saved."
+        }
+      },
+      "required": [
+        "userId",
+        "monthlyIncome",
+        "monthlyExpenses",
+        "monthlyEmiCommitments",
+        "availableBalance",
+        "remainingPercent",
+        "riskLevel",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user profile documents keyed by Firebase Auth UID."
+    },
+    "/loans/{loanId}": {
+      "schema": { "$ref": "#/entities/Loan" },
+      "description": "User-owned loans with EMI amount, interest rate, and due dates."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "EMI payment schedules and paid history records belonging to user loans."
+    },
+    "/cashflow/{cashflowId}": {
+      "schema": { "$ref": "#/entities/Cashflow" },
+      "description": "Per-user monthly cashflow and repayment difficulty prediction record keyed by userId."
+    }
+  }
+}

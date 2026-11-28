@@ -1,0 +1,223 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDateString(val) {
+      return val is string && val.size() <= 10 && (val == '' || val.matches('^\\d{4}-\\d{2}-\\d{2}$'));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'currency', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'email', 'currency', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.currency is string && data.currency in ['INR', 'USD', 'EUR', 'GBP']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLoan(data) {
+      return data.keys().hasAll([
+          'userId', 'loanName', 'bankName', 'loanAmount', 'emiAmount',
+          'interestRate', 'startDate', 'dueDate', 'tenureMonths', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'loanName', 'bankName', 'loanAmount', 'emiAmount',
+          'interestRate', 'startDate', 'dueDate', 'tenureMonths', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.loanName is string && data.loanName.size() >= 1 && data.loanName.size() <= 100
+        && data.bankName is string && data.bankName.size() >= 1 && data.bankName.size() <= 100
+        && data.loanAmount is number && data.loanAmount > 0 && data.loanAmount <= 1000000000
+        && data.emiAmount is number && data.emiAmount > 0 && data.emiAmount <= 100000000
+        && data.interestRate is number && data.interestRate >= 0 && data.interestRate <= 100
+        && isValidDateString(data.startDate)
+        && isValidDateString(data.dueDate)
+        && data.tenureMonths is int && data.tenureMonths >= 1 && data.tenureMonths <= 600
+        && data.status is string && data.status in ['Active', 'Closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'userId', 'loanId', 'loanName', 'bankName', 'amount',
+          'dueDate', 'paidDate', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'loanId', 'loanName', 'bankName', 'amount',
+          'dueDate', 'paidDate', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.loanId)
+        && data.loanName is string && data.loanName.size() >= 1 && data.loanName.size() <= 100
+        && data.bankName is string && data.bankName.size() >= 1 && data.bankName.size() <= 100
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000
+        && isValidDateString(data.dueDate)
+        && isValidOptionalDateString(data.paidDate)
+        && data.status is string && data.status in ['Paid', 'Pending']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCashflow(data) {
+      return data.keys().hasAll([
+          'userId', 'monthlyIncome', 'monthlyExpenses', 'monthlyEmiCommitments',
+          'availableBalance', 'remainingPercent', 'riskLevel', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'monthlyIncome', 'monthlyExpenses', 'monthlyEmiCommitments',
+          'availableBalance', 'remainingPercent', 'riskLevel', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.monthlyIncome is number && data.monthlyIncome >= 0 && data.monthlyIncome <= 1000000000
+        && data.monthlyExpenses is number && data.monthlyExpenses >= 0 && data.monthlyExpenses <= 1000000000
+        && data.monthlyEmiCommitments is number && data.monthlyEmiCommitments >= 0 && data.monthlyEmiCommitments <= 1000000000
+        && data.availableBalance is number && data.availableBalance >= -1000000000 && data.availableBalance <= 1000000000
+        && data.remainingPercent is number && data.remainingPercent >= -1000 && data.remainingPercent <= 100
+        && data.riskLevel is string && data.riskLevel in ['LOW RISK', 'MEDIUM RISK', 'HIGH RISK']
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users (PII isolated to owner only; list disabled)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'currency', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Loans (Strictly owned by userId)
+    match /loans/{loanId} {
+      allow get: if isSignedIn() && isValidId(loanId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(loanId)
+        && isValidLoan(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(loanId)
+        && isValidLoan(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'loanName', 'bankName', 'loanAmount', 'emiAmount',
+            'interestRate', 'startDate', 'dueDate', 'tenureMonths', 'status', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['dueDate', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(loanId) && existing().userId == request.auth.uid;
+    }
+
+    // 3. Payments (Strictly owned by userId, verified against parent loan, terminal state locked on Paid)
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/loans/$(incoming().loanId))
+        && getAfter(/databases/$(database)/documents/loans/$(incoming().loanId)).data.userId == request.auth.uid;
+      allow update: if isSignedIn()
+        && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().loanId == existing().loanId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status == 'Pending'
+        && (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidDate', 'updatedAt'])
+            && incoming().status == 'Paid'
+            && isValidDateString(incoming().paidDate)
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['loanName', 'bankName', 'amount', 'dueDate', 'updatedAt'])
+            && incoming().status == 'Pending'
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(paymentId) && existing().userId == request.auth.uid;
+    }
+
+    // 4. Cashflow (Strictly owned by userId, keyed by userId)
+    match /cashflow/{cashflowId} {
+      allow get: if isOwner(cashflowId) && isValidId(cashflowId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isOwner(cashflowId)
+        && isValidId(cashflowId)
+        && isValidCashflow(incoming())
+        && incoming().userId == cashflowId
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(cashflowId)
+        && isValidId(cashflowId)
+        && isValidCashflow(incoming())
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'monthlyIncome', 'monthlyExpenses', 'monthlyEmiCommitments',
+          'availableBalance', 'remainingPercent', 'riskLevel', 'updatedAt'
+        ]);
+      allow delete: if isOwner(cashflowId) && isValidId(cashflowId);
+    }
+  }
+}
